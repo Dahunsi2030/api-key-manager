@@ -1,0 +1,24 @@
+{
+  "name": "api-key-manager",
+  "version": "1.0.0",
+  "description": "A small backend service to create, verify, limit and revoke API keys. Stack: Node.js (JavaScript), Express, PostgreSQL.",
+  "homepage": "https://github.com/Dahunsi2030/api-key-manager#readme",
+  "bugs": {
+    "url": "https://github.com/Dahunsi2030/api-key-manager/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Dahunsi2030/api-key-manager.git"
+  },
+  "license": "ISC",
+  "author": "",
+  "type": "module",
+  "main": "./src/index.js",
+  "scripts": {
+    "start": "node ./src/index.js",
+    "dev": "node --watch ./src/index.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}
