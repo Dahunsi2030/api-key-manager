@@ -1,6 +1,8 @@
 CREATE TABLE users(
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    email VARCHAR(255) NOT NULL UNIQUE,
+    email VARCHAR(255) NOT NULL,
     password_hash TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()   
-)
+);
+
+CREATE UNIQUE INDEX users_email_lower_idx ON users (LOWER(email));
