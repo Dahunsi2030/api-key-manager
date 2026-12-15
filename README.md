@@ -18,7 +18,3 @@ A week is done when its checklist passes, not when the date arrives.
 2. Never commit `.env` or any secret.
 3. Small commits, at least one per working day.
 4. Job applications come first if time is tight.
-
-## Agent skills (for review and explanations)
-    npx skills add https://github.com/wshobson/agents --skill nodejs-backend-patterns
-    npx skills add https://github.com/supabase/agent-skills --skill supabase-postgres-best-practices
