@@ -16,13 +16,12 @@ app.get("/", (req, res) => {
     });
 });
 
-
 // Report application status and basic runtime information.
 app.get("/health", (req, res) => {
-    res.status(200).json({ 
+    res.status(200).json({
         status: "OK",
         uptime: process.uptime(),
-        timestamp: new Date().toISOString() 
+        timestamp: new Date().toISOString()
     });
 });
 
@@ -47,10 +46,10 @@ app.post("/register", async (req, res) => {
         });
     }
 
-    // Require a minimum password length before doing expensive hashing.
-    if (password.length < 8) {
+    // Reject passwords that exceed the supported length.
+    if (password.length < 8 || password.length > 128) {
         return res.status(400).json({
-            error: "Password must be at least 8 characters"
+            error: "Password must be between 8 and 128 characters"
         });
     }
 
@@ -59,19 +58,20 @@ app.post("/register", async (req, res) => {
         const hashedPassword = await hash(password);
 
         // Use placeholders so values are passed separately from the SQL text.
-        const sql = `INSERT INTO users (email, password_hash) 
-                    VALUES ($1, $2) 
-                    RETURNING id, email, created_at`; 
-        
+        const sql = `
+            INSERT INTO users (email, password_hash)
+            VALUES ($1, $2)
+            RETURNING id, email, created_at
+        `;
+
         // Send the normalized email and hash to PostgreSQL as query parameters.
         const result = await query(sql, [normalizedEmail, hashedPassword]);
 
         // Return 201 with the inserted user fields; password_hash is not returned.
         return res.status(201).json(result.rows[0]);
-    
     } catch (error) {
         // PostgreSQL uses 23505 when a unique constraint, such as email, is violated.
-        if (error.code === '23505') {
+        if (error.code === "23505" && error.constraint === "users_email_key") {
             return res.status(409).json({
                 error: "Email already exists"
             });
@@ -83,11 +83,19 @@ app.post("/register", async (req, res) => {
             error: "Internal server error"
         });
     }
-
 });
 
 // Allow the configured Express app to be imported by tests or other modules.
 export default app;
+
+app.use((err, req, res, _next) => {
+    if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
+        return res.status(400).json({ error: "Invalid JSON payload" });
+    }
+
+    console.error("Unhandled error:", err.stack);
+    return res.status(500).json({ error: "Internal Server Error" });
+});
 
 // Start listening for HTTP requests on the configured port.
 app.listen(port, () => {

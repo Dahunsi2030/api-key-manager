@@ -22,7 +22,3 @@ export function query (text, params = []) {
 
 
 
-// What to use to test to parameterize it
-/* 
-node --input-type=module -e "import { query, pool } from [input the dbfile path]; const res = await query('SELECT `$1::int AS ok', [1]); console.log(res.rows); await pool.end();"
-*/
