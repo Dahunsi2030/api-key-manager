@@ -1,5 +1,5 @@
 import express from "express";
-import { hash } from "argon2";
+import { hash, verify } from "argon2";
 import { query } from "./config/db.js";
 
 // Create the Express app and choose the port for the server.
@@ -79,6 +79,57 @@ app.post("/register", async (req, res) => {
 
         // Log unexpected failures, but do not expose internal details to the client.
         console.error("Error during registration:", error);
+        return res.status(500).json({
+            error: "Internal server error"
+        });
+    }
+});
+
+app.post("/login", async (req, res) => {
+    const { email, password } = req.body ?? {};
+
+    if (
+        typeof email !== "string" ||
+        typeof password !== "string" ||
+        email.trim() === "" ||
+        password.length === 0
+    ) {
+        return res.status(400).json({
+            error: "Email and password required"
+        });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    try {
+        const sql = `
+            SELECT id, email, password_hash
+            FROM users
+            WHERE email = $1
+        `;
+
+        const result = await query(sql, [normalizedEmail]);
+        const user = result.rows[0];
+
+        const isValid = user
+            ? await verify(user.password_hash, password)
+            : false;
+
+        if (!user || !isValid) {
+            return res.status(401).json({
+                error: "Invalid email or password"
+            });
+        }
+
+        return res.status(200).json({
+            message: "Login successful",
+            user: {
+                id: user.id,
+                email: user.email
+            }
+        });
+    } catch (error) {
+        console.error("Error during login:", error);
         return res.status(500).json({
             error: "Internal server error"
         });
