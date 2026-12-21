@@ -71,7 +71,7 @@ app.post("/register", async (req, res) => {
         return res.status(201).json(result.rows[0]);
     } catch (error) {
         // PostgreSQL uses 23505 when a unique constraint, such as email, is violated.
-        if (error.code === "23505" && error.constraint === "users_email_key") {
+        if (error.code === "23505" && error.constraint === "users_email_lower_idx") {
             return res.status(409).json({
                 error: "Email already exists"
             });
