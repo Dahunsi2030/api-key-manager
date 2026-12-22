@@ -36,13 +36,13 @@
 ## Explain it in your own words
 Add these answers to your README, without AI:
 1. Why can't a hash be reversed, and how does login still work?
+      Ans: hash cant be reversed because it's a random string data connected to user input credentials so login can still work because the hash is an identity.
+
 2. What is a salt for?
+      Ans: salt is used to generate a random string data to a password before it is created and dumped in the database.
+
 3. Why must the query be parameterised?
+      Ans: queries need to be parameterised in order to stop sql injection and make database execute faster and keep sql structure separate from user input.
 
 ## Send for review
 Paste your register and login code, your table SQL and your three answers.
-
-// What to use to test to parameterize it
-/* 
-node --input-type=module -e "import { query, pool } from [input the dbfile path]; const res = await query('SELECT `$1::int AS ok', [1]); console.log(res.rows); await pool.end();"
-*/

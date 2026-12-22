@@ -6,6 +6,10 @@ import { query } from "./config/db.js";
 const app = express();
 const port = 3000;
 
+// Generate one fixed Argon2 hash at startup so unknown emails still perform
+// the same password verification work as known users.
+const dummyPasswordHash = await hash("dummy-password-for-timing");
+
 // Parse incoming JSON request bodies so req.body contains the submitted data.
 app.use(express.json());
 
@@ -38,6 +42,13 @@ app.post("/register", async (req, res) => {
 
     // Remove surrounding spaces and lowercase the email for consistent account lookup.
     const normalizedEmail = email.trim().toLowerCase();
+
+    // Keep stored email values within the supported database length.
+    if (normalizedEmail.length > 255) {
+        return res.status(400).json({
+            error: "Email must be 255 characters or fewer"
+        });
+    }
 
     // Require a basic email shape with a local part, @, domain, and dot.
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
@@ -86,8 +97,10 @@ app.post("/register", async (req, res) => {
 });
 
 app.post("/login", async (req, res) => {
+    // Read credentials from the request body, with a safe fallback for missing data.
     const { email, password } = req.body ?? {};
 
+    // Check the required fields before normalizing or querying the database.
     if (
         typeof email !== "string" ||
         typeof password !== "string" ||
@@ -99,22 +112,29 @@ app.post("/login", async (req, res) => {
         });
     }
 
+    // Normalize the email in the same way as registration for a consistent lookup.
     const normalizedEmail = email.trim().toLowerCase();
 
     try {
+        // Retrieve only the fields needed to verify the user's password.
         const sql = `
             SELECT id, email, password_hash
             FROM users
-            WHERE email = $1
+            WHERE LOWER(email) = $1 
         `;
 
         const result = await query(sql, [normalizedEmail]);
         const user = result.rows[0];
 
-        const isValid = user
-            ? await verify(user.password_hash, password)
-            : false;
+        // Always run Argon2 verification so unknown emails have the same timing
+        // cost as known users.
+        const isValid = await verify(
+            user ? user.password_hash : dummyPasswordHash,
+            password
+        );
 
+        // Keep the failure response generic so an attacker cannot tell whether
+        // the email exists or the password was incorrect.
         if (!user || !isValid) {
             return res.status(401).json({
                 error: "Invalid email or password"
@@ -140,10 +160,17 @@ app.post("/login", async (req, res) => {
 export default app;
 
 app.use((err, req, res, _next) => {
+    // Express passes malformed JSON to this middleware as a SyntaxError.
     if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
         return res.status(400).json({ error: "Invalid JSON payload" });
     }
 
+    // Preserve Express's status for a request body that exceeds the size limit.
+    if (err.status === 413) {
+        return res.status(413).json({ error: "Request body too large" });
+    }
+
+    // Log the full error on the server while returning a safe generic response.
     console.error("Unhandled error:", err.stack);
     return res.status(500).json({ error: "Internal Server Error" });
 });
