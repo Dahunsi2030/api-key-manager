@@ -1,6 +1,7 @@
 import express from "express";
 import { hash, verify } from "argon2";
 import { query } from "./config/db.js";
+import jwt from "jsonwebtoken";
 
 // Create the Express app and choose the port for the server.
 const app = express();
@@ -9,6 +10,11 @@ const port = 3000;
 // Generate one fixed Argon2 hash at startup so unknown emails still perform
 // the same password verification work as known users.
 const dummyPasswordHash = await hash("dummy-password-for-timing");
+
+const jwtAccessSecret = process.env.JWT_ACCESS_SECRET;
+if (!jwtAccessSecret) {
+    throw new Error("JWT_ACCESS_SECRET environment variable is not set");
+}
 
 // Parse incoming JSON request bodies so req.body contains the submitted data.
 app.use(express.json());
@@ -141,8 +147,16 @@ app.post("/login", async (req, res) => {
             });
         }
 
+        const accessToken = jwt.sign(
+            { sub: String(user.id) },
+            jwtAccessSecret,
+            { expiresIn: "15m" }
+        );
+
         return res.status(200).json({
             message: "Login successful",
+            accessToken,
+
             user: {
                 id: user.id,
                 email: user.email
