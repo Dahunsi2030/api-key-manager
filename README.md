@@ -18,3 +18,14 @@ A week is done when its checklist passes, not when the date arrives.
 2. Never commit `.env` or any secret.
 3. Small commits, at least one per working day.
 4. Job applications come first if time is tight.
+
+## Explain it in your own words - Week 1
+Add these answers to your README, without AI:
+1. Why can't a hash be reversed, and how does login still work?
+      Ans: hash cant be reversed because it's a random string data connected to user input credentials so login can still work because the hash is an identity.
+
+2. What is a salt for?
+      Ans: salt is used to generate a random string data to a password before it is created and dumped in the database.
+
+3. Why must the query be parameterised?
+      Ans: queries need to be parameterised in order to stop sql injection and make database execute faster and keep sql structure separate from user input.
