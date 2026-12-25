@@ -20,22 +20,12 @@ A week is done when its checklist passes, not when the date arrives.
 4. Job applications come first if time is tight.
 
 ## Explain it in your own words - Week 1
-Add these answers to your README, without AI:
 1. Why can't a hash be reversed, and how does login still work?
-    A password hash is a one-way transformation that turns a password into a fixed-length result. It is designed so that you cannot realistically reverse the result to recover the original password. However, password hashing is not exactly the same as a normal deterministic hash because password hashing uses a random salt.
-
-    You can't reverse it because the hashing process permanently throws information away when it squeezes any password down into that fixed size. Since the original details are gone and lots of different inputs could end up producing that same output, there's no way to work the math backward, so the only way to figure out a password is to keep guessing, hashing, and checking.
-
-    When you actually go to log in, the server first uses your plain, unhashed email to look up your row in the database. From there, it grabs the random salt saved in your row, mixes it with the password you just typed in, and runs both through the exact same hash function. Finally, it compares that new result with the hash already saved in your row, and if they match, you're in.
+    A hash cant be reversed because it is created for you not to be able reverse the result it displays permanently is a string value, including a random salt value stored. So for the login, it starts with the login check via email used to confirm access credential from the db, then it checks the salt found in the hash stored in the email row columns, and trys to sync it with the password the user inputs together and confirm if there's a match, if there's a match then the access is confirmed and granted. For that, a hash throws information away, which is why many input could lead to the same output.
 
 2. What is a salt for?
-     Actually, a salt is just a random string of characters that gets mixed into a password right before it gets hashed. Because every single user gets their own unique random salt, two people using the exact same password will still end up with totally different hashes in the database.
-
-    This stops a few major attacks if the database ever gets leaked. First, hackers can't use pre-made cheat sheets of common password hashes, because the random salt completely scrambles the final result. It also keeps them from spotting users who share the same password, and it forces them to guess and crack every single account one by one instead of breaking them all in bulk.
+    Salt are string characters that syncs with the password used and once the input button is clicked, the hash values are shown and it's unique each user on a platform. If a scenario of two users accessing a platform uses the same password, the attacker cant go through one process to execute penetration on two users at the same time, it will need to get in one user at a time. So if there's any leakage in the db, it makes getting in much harder because the attacker will have to guess the passwords concurrently offline.
 
 3. Why must the query be parameterised?
-    So basically, in an SQL injection attack, instead of typing a normal email into a login box, an attacker types in raw database commands like `' OR 1=1 --`. They are trying to trick your input box into speaking directly to your database.
-
-    If you just glue their input straight into your SQL string, the database gets confused and treats their fake text as real instructions. Suddenly, that `' OR 1=1 --` changes the whole meaning of your query, making it return true for every row and letting the attacker walk right into someone else's account without knowing the password.
-
-    Using a placeholder like `$1` completely stops this because it keeps the SQL command and the user's data totally separate. You send the query structure to the database first, and then pass whatever the attacker typed into `$1` strictly as plain text data, so the database just looks for a literal user with that weird name instead of running their commands.
+    
+    when queries are setup to be parameterized, the sql maintains structure in such a way that, initially, when a user types this command `' OR 1=1 --` it creates a deception on the db. but when $1 is added when parameterizing the query, even though someone input the command it creates a separation between the sql command and the customer data very separate to make it secure. If the input is glued into the SQL, ' OR 1=1 -- makes the condition ______ for every row, so the attacker gets in without the ______. With $1, the database treats it as plain ______ and just looks for a user with that strange name.
