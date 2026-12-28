@@ -1,6 +1,7 @@
 import express from "express";
 import { hash, verify } from "argon2";
 import { query } from "./config/db.js";
+import { jwtAccessSecret } from "./config/env.js";
 import jwt from "jsonwebtoken";
 import { requireAuth } from "./middleware/auth.js";
 
@@ -11,15 +12,6 @@ const port = 3000;
 // Generate one fixed Argon2 hash at startup so unknown emails still perform
 // the same password verification work as known users.
 const dummyPasswordHash = await hash("dummy-password-for-timing");
-
-const jwtAccessSecret = process.env.JWT_ACCESS_SECRET;
-const placeholderSecret = new Set([
-    "replace-with-a-long-random-secret"
-]);
-
-if (!jwtAccessSecret || placeholderSecret.has(jwtAccessSecret) || jwtAccessSecret.length < 32) {
-    throw new Error("Invalid JWT_ACCESS_SECRET: must be at least 32 characters and not a placeholder");
-}
 
 // Parse incoming JSON request bodies so req.body contains the submitted data.
 app.use(express.json());
@@ -152,13 +144,13 @@ app.post("/login", async (req, res) => {
             });
         }
 
+        // "sub" identifies the authenticated user. The middleware reads this
+        // claim from the token and attaches its value to req.user.
         const accessToken = jwt.sign(
             { sub: String(user.id) },
             jwtAccessSecret,
             { expiresIn: "15m" }
         );
-
-        
 
         return res.status(200).json({
             message: "Login successful",
@@ -178,26 +170,30 @@ app.post("/login", async (req, res) => {
 });
 
 app.get("/me", requireAuth, async (req, res) => {
-    // The requireAuth middleware attaches the user ID to req.user if the token is valid.
+    // Express runs requireAuth before this handler. It attaches the user ID
+    // to req.user only when the Bearer token is valid.
     try {
         const result = await query(
             "SELECT id, email, created_at FROM users WHERE id = $1",
             [req.user.id]
         );
 
-        const user = result.rows [0] 
+        const user = result.rows[0];
         if (!user) {
             return res.status(401).json({ error: "Invalid or expired token" });
         }
 
         return res.status(200).json({ user });
-
-
     } catch (error) {
+        if (error.code === "22P02") {
+            // PostgreSQL uses 22P02 when a UUID is malformed. This can happen if
+            // the token's "sub" claim was tampered with or is not a UUID.
+            return res.status(401).json({ error: "Invalid or expired token" });
+        }
+        
         console.error("Error fetching user details:", error);
         return res.status(500).json({ error: "Internal server error" });
     }
-   
 });
 
 // Allow the configured Express app to be imported by tests or other modules.
