@@ -2,6 +2,7 @@ import express from "express";
 import { hash, verify } from "argon2";
 import { query } from "./config/db.js";
 import jwt from "jsonwebtoken";
+import { requireAuth } from "./middleware/auth.js";
 
 // Create the Express app and choose the port for the server.
 const app = express();
@@ -12,8 +13,12 @@ const port = 3000;
 const dummyPasswordHash = await hash("dummy-password-for-timing");
 
 const jwtAccessSecret = process.env.JWT_ACCESS_SECRET;
-if (!jwtAccessSecret) {
-    throw new Error("JWT_ACCESS_SECRET environment variable is not set");
+const placeholderSecret = new Set([
+    "replace-with-a-long-random-secret"
+]);
+
+if (!jwtAccessSecret || placeholderSecret.has(jwtAccessSecret) || jwtAccessSecret.length < 32) {
+    throw new Error("Invalid JWT_ACCESS_SECRET: must be at least 32 characters and not a placeholder");
 }
 
 // Parse incoming JSON request bodies so req.body contains the submitted data.
@@ -153,6 +158,8 @@ app.post("/login", async (req, res) => {
             { expiresIn: "15m" }
         );
 
+        
+
         return res.status(200).json({
             message: "Login successful",
             accessToken,
@@ -168,6 +175,29 @@ app.post("/login", async (req, res) => {
             error: "Internal server error"
         });
     }
+});
+
+app.get("/me", requireAuth, async (req, res) => {
+    // The requireAuth middleware attaches the user ID to req.user if the token is valid.
+    try {
+        const result = await query(
+            "SELECT id, email, created_at FROM users WHERE id = $1",
+            [req.user.id]
+        );
+
+        const user = result.rows [0] 
+        if (!user) {
+            return res.status(401).json({ error: "Invalid or expired token" });
+        }
+
+        return res.status(200).json({ user });
+
+
+    } catch (error) {
+        console.error("Error fetching user details:", error);
+        return res.status(500).json({ error: "Internal server error" });
+    }
+   
 });
 
 // Allow the configured Express app to be imported by tests or other modules.
