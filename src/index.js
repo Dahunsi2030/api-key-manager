@@ -4,6 +4,7 @@ import { query } from "./config/db.js";
 import { jwtAccessSecret } from "./config/env.js";
 import jwt from "jsonwebtoken";
 import { requireAuth } from "./middleware/auth.js";
+import { createRefreshToken } from "./utils/tokens.js";
 
 // Create the Express app and choose the port for the server.
 const app = express();
@@ -152,13 +153,32 @@ app.post("/login", async (req, res) => {
             { expiresIn: "15m" }
         );
 
+        const { rawToken, tokenHash } = createRefreshToken();
+        const SEVEN_DAYS_IN_MS = 7 * 24 * 60 * 60 * 1000;
+        const refreshTokenExpiresAt = new Date(Date.now() + SEVEN_DAYS_IN_MS); // 7 days in milliseconds
+
+        res.cookie ("refreshToken", rawToken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "strict",
+            expires: refreshTokenExpiresAt,
+            maxAge: SEVEN_DAYS_IN_MS,
+            path: "/"
+        });
+        
+        await query(
+            `
+            INSERT INTO refresh_tokens (user_id, token_hash, expires_at)
+            VALUES ($1, $2, $3)
+        `,
+            [user.id, tokenHash, refreshTokenExpiresAt]
+        );  
+
         return res.status(200).json({
-            message: "Login successful",
-            accessToken,
+            message: "Login successful", accessToken,
 
             user: {
-                id: user.id,
-                email: user.email
+                id: user.id, email: user.email
             }
         });
     } catch (error) {
@@ -190,7 +210,7 @@ app.get("/me", requireAuth, async (req, res) => {
             // the token's "sub" claim was tampered with or is not a UUID.
             return res.status(401).json({ error: "Invalid or expired token" });
         }
-        
+
         console.error("Error fetching user details:", error);
         return res.status(500).json({ error: "Internal server error" });
     }
